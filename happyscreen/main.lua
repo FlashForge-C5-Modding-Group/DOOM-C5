@@ -7,6 +7,9 @@ local games, game = {}, nil
 local episode = 1
 local finder, show
 
+-- the first page is what Open in Settings shows
+local launcher = ui.page {title = "DOOM", on_open = function() finder:start() end}
+
 -- ---- the game
 
 local screen = ui.page {
@@ -44,7 +47,6 @@ end
 
 -- ---- the launcher
 
-local launcher = ui.page {title = "DOOM", on_open = function() finder:start() end}
 local body = ui.tall and launcher or launcher:row {}
 local picture = body:image {height = ui.tall and 200 or 172}
 
