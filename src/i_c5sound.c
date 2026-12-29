@@ -63,6 +63,7 @@ typedef struct { const byte *volatile data; volatile int len; volatile float amp
 
 static pthread_t thread;
 static volatile int running;
+static int started;
 static const char *pwm_cmd = "cmd_pwm";
 static const char *pwm_channel = "pc12";
 static float master = 1.f;
@@ -300,7 +301,20 @@ static void start_thread(void) {
   }
   all_notes_off();
   running = 1;
-  if (pthread_create(&thread, NULL, sound_thread, NULL) != 0) running = 0;
+  started = pthread_create(&thread, NULL, sound_thread, NULL) == 0;
+  if (!started) running = 0;
+}
+
+// Leaves the buzzer as Klipper expects it. doom.sh does the same for the standalone
+// version, which may be killed at any moment.
+void c5_sound_silence(void) {
+  if (!started) return;
+  started = running = 0;
+  pthread_join(thread, NULL);
+  if (pwm_fd < 0) return;
+  pwm("set_wc", "1", "0", NULL, NULL);
+  pwm("set_prescale", "6", NULL, NULL, NULL);
+  pwm("disable_channels", NULL, NULL, NULL, NULL);
 }
 
 // ---- effects

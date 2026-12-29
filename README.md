@@ -1,8 +1,27 @@
 # Doom for the Creator 5
 
-Doom on the touchscreen, with sound on the buzzer. It's built on [doomgeneric](https://github.com/ozkl/doomgeneric) (GPLv2) and uses the free [Freedoom](https://freedoom.github.io/) game data (BSD).
+Doom on the touchscreen, with sound on the buzzer. It runs as a plugin of [HappyScreen](https://opencreatorcfw.github.io/happyscreen/plugins/), also on a Raspberry Pi or a K1, or by itself on a Creator 5. It's built on [doomgeneric](https://github.com/ozkl/doomgeneric) (GPLv2) and uses the free [Freedoom](https://freedoom.github.io/) game data (BSD).
 
-## Install
+## On HappyScreen
+
+You need HappyScreen 0.9.0 or newer. On OpenCreator:
+
+```sh
+oc-plugin install doom
+```
+
+Then turn it on under Settings, HappyPlugins, and add its tile to a home page. Elsewhere, copy the `happyscreen` folder to `plugins/doom` next to the `happyscreen` program and run `get-game.sh` in it, which downloads Freedoom (25 MB).
+
+- **Continue** goes on where you left, with the × in the corner or Quit Game. If you die, it's the start of the level.
+- **New game** asks for the difficulty and the episode.
+- **Change game** is there with more than one game file. Put a `doom1.wad`, `doom2.wad` or another one next to `freedoom1.wad`. Each has its own saves and settings.
+- **Sound** switches the buzzer, on a Creator 5.
+
+It doesn't start during a print, and closes when one starts.
+
+`happyscreen/main.lua` is the launcher, `src/doomgeneric_happy.c` the game's picture and touches, and `src/happy_list.c` finds the game files and saves. `build.sh happy mips` builds it for the Creator 5 and K1; `arm64`, `arm32` and `x64` are the others. The compilers are the musl ones from [toolchains.bootlin.com](https://toolchains.bootlin.com), in `$TOOLCHAINS`.
+
+## By itself
 
 Build the package with `package.sh`, copy `dist/c5doom/` to `/usr/data/doom/` on the printer, then run:
 
@@ -59,7 +78,7 @@ Sound is mixed in software and played through the buzzer at 16 kHz over a 64 kHz
 
 ## Settings
 
-Set these as environment variables before `doom.sh`:
+For the version by itself, set these as environment variables before `doom.sh`:
 
 | Variable | Default | Meaning |
 |---|---|---|

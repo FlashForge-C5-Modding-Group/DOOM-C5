@@ -2,3 +2,8 @@ build/
 dist/
 .savegame/
 .default.cfg
+happyscreen/*.wad
+happyscreen/FREEDOOM-COPYING.txt
+happyscreen/.download/
+happyscreen/title-*.png
+happyscreen/doom-x64
