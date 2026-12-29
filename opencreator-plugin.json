@@ -1,7 +1,7 @@
 {
   "id": "doom",
   "name": "DOOM",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "The 1993 classic on HappyScreen, with touch controls and sound on the Creator 5's buzzer.",
   "author": "Cartrigger",
   "homepage": "https://github.com/FlashForge-C5-Modding-Group/DOOM-C5",

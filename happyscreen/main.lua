@@ -23,7 +23,7 @@ local screen = ui.page {
 
 local doom = screen:app {
   run = PROGRAM,
-  width = 800, height = 480,
+  width = 320, height = 200,
   fps = 35,     -- what the game itself runs at
   fingers = 5,  -- walk and shoot
   memory = 48,

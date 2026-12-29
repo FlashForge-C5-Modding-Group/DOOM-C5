@@ -20,18 +20,17 @@
 #include "happy_list.h"
 #include "i_system.h"
 
-// What it is laid out for. HappyScreen scales it to other screens.
-#define SCREEN_W 800
-#define SCREEN_H 480
-#define GAME_W 768                      // 320x200 with the pixels a bit higher than wide, as in 1993
-#define GAME_X ((SCREEN_W - GAME_W) / 2)
+// The game's own picture. HappyScreen makes it as large as the screen, on a Creator 5
+// with its 2D engine, so all of it is drawn at this size.
+#define SCREEN_W DOOMGENERIC_RESX
+#define SCREEN_H DOOMGENERIC_RESY
 #define MAX_FINGERS 10
 #define KEY_QUEUE 64
 
 // The movement cross: a 3x3 grid, so its corners press two directions at once
-#define CROSS_X 20
-#define CROSS_Y 250
-#define CROSS_CELL 72
+#define CROSS_X 2
+#define CROSS_Y 104
+#define CROSS_CELL 30
 
 typedef struct {
   int x, y, w, h;
@@ -48,13 +47,13 @@ static button_t buttons[UI_COUNT] = {
   [UI_DOWN]  = {CROSS_X + CROSS_CELL,     CROSS_Y + 2 * CROSS_CELL, CROSS_CELL, CROSS_CELL, NULL, KEY_DOWNARROW, 0},
   [UI_LEFT]  = {CROSS_X,                  CROSS_Y + CROSS_CELL,     CROSS_CELL, CROSS_CELL, NULL, KEY_LEFTARROW, 0},
   [UI_RIGHT] = {CROSS_X + 2 * CROSS_CELL, CROSS_Y + CROSS_CELL,     CROSS_CELL, CROSS_CELL, NULL, KEY_RIGHTARROW, 0},
-  [UI_MENU]  = {560,   8,  70,  50, "MENU", KEY_ESCAPE, 0},
-  [UI_MAP]   = {634,   8,  70,  50, "MAP",  KEY_TAB, 0},
-  [UI_YES]   = {708,   8,  70,  50, "YES",  'y', 0},
-  [UI_OK]    = {560, 300,  70,  70, "OK",   KEY_ENTER, 0},
-  [UI_WPN]   = {634, 300,  70,  70, "WPN",  '1', 0},
-  [UI_USE]   = {708, 300,  70,  70, "USE",  KEY_USE, 0},
-  [UI_FIRE]  = {560, 376, 218,  94, "FIRE", KEY_FIRE, 0},
+  [UI_MENU]  = {227,   3,  29,  21, "MENU", KEY_ESCAPE, 0},
+  [UI_MAP]   = {258,   3,  29,  21, "MAP",  KEY_TAB, 0},
+  [UI_YES]   = {289,   3,  29,  21, "YES",  'y', 0},
+  [UI_OK]    = {227, 125,  29,  29, "OK",   KEY_ENTER, 0},
+  [UI_WPN]   = {258, 125,  29,  29, "WPN",  '1', 0},
+  [UI_USE]   = {289, 125,  29,  29, "USE",  KEY_USE, 0},
+  [UI_FIRE]  = {227, 156,  91,  40, "FIRE", KEY_FIRE, 0},
 };
 
 static happy_app app;
@@ -80,12 +79,12 @@ static inline uint32_t *pixel(int x, int y) {
   return app.pixels + y * SCREEN_W + x;
 }
 
-static void draw_char(char c, int x, int y, int scale) {
+static void draw_char(char c, int x, int y) {
   for (size_t f = 0; f < sizeof(font) / sizeof(font[0]); f++) {
     if (font[f].c != c) continue;
-    for (int row = 0; row < 7 * scale; row++) {
-      for (int col = 0; col < 5 * scale; col++) {
-        if (font[f].rows[row / scale] & (16 >> col / scale)) *pixel(x + col, y + row) = 0xffffff;
+    for (int row = 0; row < 7; row++) {
+      for (int col = 0; col < 5; col++) {
+        if (font[f].rows[row] & (16 >> col)) *pixel(x + col, y + row) = 0xffffff;
       }
     }
     return;
@@ -95,8 +94,8 @@ static void draw_char(char c, int x, int y, int scale) {
 // An arrow pointing away from the middle of the cross
 static void draw_arrow(int which, const button_t *b) {
   const int cx = b->x + b->w / 2, cy = b->y + b->h / 2;
-  for (int along = -14; along <= 14; along++) {
-    const int half = (14 - along) * 3 / 4;
+  for (int along = -6; along <= 6; along++) {
+    const int half = (6 - along) * 3 / 4;
     for (int across = -half; across <= half; across++) {
       switch (which) {
         case UI_UP:    *pixel(cx + across, cy - along) = 0xffffff; break;
@@ -114,18 +113,17 @@ static void draw_button(int which) {
   const uint32_t fill = (b->held ? 0xe03020 : 0x303030) >> 1 & 0x7f7f7f, edge = 0xc0c0c0 >> 1 & 0x7f7f7f;
   for (int y = 0; y < b->h; y++) {
     uint32_t *p = pixel(b->x, b->y + y);
-    const int whole = y < 2 || y >= b->h - 2;
+    const int whole = y == 0 || y == b->h - 1;
     for (int x = 0; x < b->w; x++) {
-      p[x] = (p[x] >> 1 & 0x7f7f7f) + (whole || x < 2 || x >= b->w - 2 ? edge : fill);
+      p[x] = (p[x] >> 1 & 0x7f7f7f) + (whole || x == 0 || x == b->w - 1 ? edge : fill);
     }
   }
   if (b->label == NULL) {
     draw_arrow(which, b);
     return;
   }
-  const int scale = 2, width = (int)strlen(b->label) * 6 * scale - scale;
-  int x = b->x + (b->w - width) / 2;
-  for (const char *c = b->label; *c; c++, x += 6 * scale) draw_char(*c, x, b->y + (b->h - 7 * scale) / 2, scale);
+  int x = b->x + (b->w - ((int)strlen(b->label) * 6 - 1)) / 2;
+  for (const char *c = b->label; *c; c++, x += 6) draw_char(*c, x, b->y + (b->h - 7) / 2);
 }
 
 static void queue_key(unsigned char key, int pressed) {
@@ -221,10 +219,6 @@ void DG_Init(void) {
 }
 
 void DG_DrawFrame(void) {
-  static uint16_t columns[GAME_W];
-  if (columns[GAME_W - 1] == 0) {
-    for (int x = 0; x < GAME_W; x++) columns[x] = (uint16_t)(x * DOOMGENERIC_RESX / GAME_W);
-  }
   static int time_before = 1 << 30;
   if (!playing) {
     playing = 1;
@@ -237,17 +231,7 @@ void DG_DrawFrame(void) {
   take_events();
   if (!asked) return;  // the screen has not shown the last one yet
   asked = 0;
-  for (int y = 0, before = -1; y < SCREEN_H; y++) {
-    const int from = y * DOOMGENERIC_RESY / SCREEN_H;
-    uint32_t *to = pixel(GAME_X, y);
-    if (from == before) {
-      memcpy(to, to - SCREEN_W, GAME_W * sizeof(uint32_t));
-    } else {
-      const pixel_t *row = DG_ScreenBuffer + from * DOOMGENERIC_RESX;
-      for (int x = 0; x < GAME_W; x++) to[x] = row[columns[x]] & 0xffffff;
-    }
-    before = from;
-  }
+  memcpy(app.pixels, DG_ScreenBuffer, SCREEN_W * SCREEN_H * sizeof(uint32_t));
   for (int i = 0; i < UI_COUNT; i++) draw_button(i);
   happy_show(&app);
 }

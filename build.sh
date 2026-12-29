@@ -11,7 +11,7 @@ FRONT=doomgeneric_c5; SIZE="-DDOOMGENERIC_RESX=640 -DDOOMGENERIC_RESY=400"; LINK
 if [ "$1" = host ]; then
     KIND=x64; LINK=""; OUT=build/host; RESULT=$OUT/c5doom
 elif [ "$1" = happy ]; then
-    # the picture is made larger only once, when it goes to the page
+    # the picture is made larger by HappyScreen
     KIND=${2:-mips}; OUT=build/happy-$KIND; RESULT=happyscreen/doom-$KIND
     FRONT=doomgeneric_happy; SIZE="-DDOOMGENERIC_RESX=320 -DDOOMGENERIC_RESY=200 -Ithird_party/happyapp"
 else
