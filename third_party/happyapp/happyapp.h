@@ -54,6 +54,10 @@ typedef struct {
 typedef struct {
   int width, height;
   uint32_t *pixels;   /* 0xRRGGBB, row after row; NULL for an app without a picture */
+  /* Instead of them, when Lua has asked for it with "palette = true" and HappyScreen is
+   * 0.9.3 or newer: a byte for each pixel, which of the 256 colours 0xRRGGBB it has */
+  uint8_t *numbers;
+  uint32_t *palette;
   int printing, open;
   char data[512];     /* a folder for the plugin's own files */
   char *in_;
@@ -169,11 +173,18 @@ static inline int happy_connect(happy_app *app) {
     app->data[i] = data[i + 1];
   }
   if (app->width > 0) {
-    void *at = mmap(NULL, (size_t)app->width * (size_t)app->height * 4, PROT_READ | PROT_WRITE, MAP_SHARED, HAPPY_PICTURE_FD_, 0);
+    const size_t pixels = (size_t)app->width * (size_t)app->height;
+    const int numbers = happy_int_(line, "palette");
+    void *at = mmap(NULL, numbers ? 1024 + pixels : pixels * 4, PROT_READ | PROT_WRITE, MAP_SHARED, HAPPY_PICTURE_FD_, 0);
     if (at == MAP_FAILED) {
       return -1;
     }
-    app->pixels = (uint32_t *)at;
+    if (numbers) {
+      app->palette = (uint32_t *)at;
+      app->numbers = (uint8_t *)at + 1024;
+    } else {
+      app->pixels = (uint32_t *)at;
+    }
   }
   return 0;
 }

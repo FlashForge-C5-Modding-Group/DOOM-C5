@@ -13,7 +13,7 @@ if [ "$1" = host ]; then
 elif [ "$1" = happy ]; then
     # the picture is made larger by HappyScreen
     KIND=${2:-mips}; OUT=build/happy-$KIND; RESULT=happyscreen/doom-$KIND
-    FRONT=doomgeneric_happy; SIZE="-DDOOMGENERIC_RESX=320 -DDOOMGENERIC_RESY=200 -Ithird_party/happyapp"
+    FRONT=doomgeneric_happy; SIZE="-DDOOMGENERIC_RESX=320 -DDOOMGENERIC_RESY=200 -DCMAP256 -Ithird_party/happyapp"
 else
     OUT=build/mips; RESULT=$OUT/c5doom
 fi

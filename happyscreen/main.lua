@@ -24,6 +24,7 @@ local screen = ui.page {
 local doom = screen:app {
   run = PROGRAM,
   width = 320, height = 200,
+  palette = true,  -- it draws in 256 colours, HappyScreen before 0.9.3 leaves this out
   fps = 35,     -- what the game itself runs at
   fingers = 5,  -- walk and shoot
   memory = 48,

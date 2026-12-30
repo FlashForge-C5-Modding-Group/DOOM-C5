@@ -19,9 +19,11 @@
 #include "g_game.h"
 #include "happy_list.h"
 #include "i_system.h"
+#include "i_video.h"
 
 // The game's own picture. HappyScreen makes it as large as the screen, on a Creator 5
-// with its 2D engine, so all of it is drawn at this size.
+// with its 2D engine, so all of it is drawn at this size. Each pixel is the number of one
+// of the 256 colours, as the game has them: that engine makes colours of them too.
 #define SCREEN_W DOOMGENERIC_RESX
 #define SCREEN_H DOOMGENERIC_RESY
 #define MAX_FINGERS 10
@@ -75,8 +77,37 @@ static const struct { char c; unsigned char rows[7]; } font[] = {
   {'W', {17, 17, 17, 21, 21, 27, 17}}, {'Y', {17, 17, 10, 4, 4, 4, 4}},
 };
 
-static inline uint32_t *pixel(int x, int y) {
-  return app.pixels + y * SCREEN_W + x;
+static uint8_t *picture;  // SCREEN_W * SCREEN_H, what is being drawn
+static uint32_t palette[256];
+// The numbers for the buttons: white, and what each colour turns into under them
+static uint8_t white, under_fill[2][256], under_edge[256];
+
+static inline uint8_t *pixel(int x, int y) {
+  return picture + y * SCREEN_W + x;
+}
+
+static uint8_t nearest(uint32_t colour) {
+  int best = 0, least = 1 << 30;
+  for (int i = 0; i < 256 && least; i++) {
+    const int r = (int)(palette[i] >> 16) - (int)(colour >> 16), g = (int)(palette[i] >> 8 & 255) - (int)(colour >> 8 & 255),
+              b = (int)(palette[i] & 255) - (int)(colour & 255), far = r * r + g * g + b * b;
+    if (far < least) least = far, best = i;
+  }
+  return (uint8_t)best;
+}
+
+// The game has others for each step of a flash
+static void take_palette(void) {
+  static const uint32_t fill[2] = {0x303030, 0xe03020}, edge = 0xc0c0c0;
+  for (int i = 0; i < 256; i++) palette[i] = (uint32_t)colors[i].r << 16 | (uint32_t)colors[i].g << 8 | colors[i].b;
+  white = nearest(0xffffff);
+  for (int i = 0; i < 256; i++) {
+    const uint32_t half = palette[i] >> 1 & 0x7f7f7f;
+    under_fill[0][i] = nearest(half + (fill[0] >> 1 & 0x7f7f7f));
+    under_fill[1][i] = nearest(half + (fill[1] >> 1 & 0x7f7f7f));
+    under_edge[i] = nearest(half + (edge >> 1 & 0x7f7f7f));
+  }
+  if (app.palette != NULL) memcpy(app.palette, palette, sizeof(palette));
 }
 
 static void draw_char(char c, int x, int y) {
@@ -84,7 +115,7 @@ static void draw_char(char c, int x, int y) {
     if (font[f].c != c) continue;
     for (int row = 0; row < 7; row++) {
       for (int col = 0; col < 5; col++) {
-        if (font[f].rows[row] & (16 >> col)) *pixel(x + col, y + row) = 0xffffff;
+        if (font[f].rows[row] & (16 >> col)) *pixel(x + col, y + row) = white;
       }
     }
     return;
@@ -98,10 +129,10 @@ static void draw_arrow(int which, const button_t *b) {
     const int half = (6 - along) * 3 / 4;
     for (int across = -half; across <= half; across++) {
       switch (which) {
-        case UI_UP:    *pixel(cx + across, cy - along) = 0xffffff; break;
-        case UI_DOWN:  *pixel(cx + across, cy + along) = 0xffffff; break;
-        case UI_LEFT:  *pixel(cx - along, cy + across) = 0xffffff; break;
-        default:       *pixel(cx + along, cy + across) = 0xffffff; break;
+        case UI_UP:    *pixel(cx + across, cy - along) = white; break;
+        case UI_DOWN:  *pixel(cx + across, cy + along) = white; break;
+        case UI_LEFT:  *pixel(cx - along, cy + across) = white; break;
+        default:       *pixel(cx + along, cy + across) = white; break;
       }
     }
   }
@@ -110,12 +141,12 @@ static void draw_arrow(int which, const button_t *b) {
 // The buttons sit over the game, half see-through
 static void draw_button(int which) {
   const button_t *b = &buttons[which];
-  const uint32_t fill = (b->held ? 0xe03020 : 0x303030) >> 1 & 0x7f7f7f, edge = 0xc0c0c0 >> 1 & 0x7f7f7f;
+  const uint8_t *fill = under_fill[b->held != 0];
   for (int y = 0; y < b->h; y++) {
-    uint32_t *p = pixel(b->x, b->y + y);
+    uint8_t *p = pixel(b->x, b->y + y);
     const int whole = y == 0 || y == b->h - 1;
     for (int x = 0; x < b->w; x++) {
-      p[x] = (p[x] >> 1 & 0x7f7f7f) + (whole || x == 0 || x == b->w - 1 ? edge : fill);
+      p[x] = (whole || x == 0 || x == b->w - 1 ? under_edge : fill)[p[x]];
     }
   }
   if (b->label == NULL) {
@@ -231,8 +262,15 @@ void DG_DrawFrame(void) {
   take_events();
   if (!asked) return;  // the screen has not shown the last one yet
   asked = 0;
-  memcpy(app.pixels, DG_ScreenBuffer, SCREEN_W * SCREEN_H * sizeof(uint32_t));
+  if (palette_changed) take_palette();
+  palette_changed = false;
+  // before 0.9.3 HappyScreen takes only colours
+  picture = app.numbers != NULL ? app.numbers : (uint8_t *)DG_ScreenBuffer;
+  if (app.numbers != NULL) memcpy(app.numbers, DG_ScreenBuffer, SCREEN_W * SCREEN_H);
   for (int i = 0; i < UI_COUNT; i++) draw_button(i);
+  if (app.pixels != NULL) {
+    for (int i = 0; i < SCREEN_W * SCREEN_H; i++) app.pixels[i] = palette[picture[i]];
+  }
   happy_show(&app);
 }
 
@@ -276,7 +314,7 @@ int main(int argc, char **argv) {
     return 1;
   }
   if (app.printing) return 0;
-  if (app.width != SCREEN_W || app.height != SCREEN_H || app.pixels == NULL) {
+  if (app.width != SCREEN_W || app.height != SCREEN_H) {
     fprintf(stderr, "its area has to be %dx%d\n", SCREEN_W, SCREEN_H);
     return 1;
   }
